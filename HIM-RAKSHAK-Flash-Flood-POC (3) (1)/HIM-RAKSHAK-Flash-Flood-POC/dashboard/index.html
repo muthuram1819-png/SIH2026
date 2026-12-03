@@ -1,0 +1,360 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HIM-RAKSHAK | Flash Flood & Landslide Early Warning System</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Top Header -->
+    <header class="app-header">
+        <div class="brand">
+            <div class="logo-icon">
+                <i class="fa-solid fa-mountain-water"></i>
+            </div>
+            <div class="brand-text">
+                <h1>HIM-RAKSHAK <span>v2.4</span></h1>
+                <p>Multi-Source Hyper-Local Flash Flood & Slope Stability Prediction System</p>
+            </div>
+        </div>
+        <div class="header-status">
+            <div class="status-chip live">
+                <span class="pulse-dot"></span>
+                <span>IOT STREAM ACTIVE</span>
+            </div>
+            <div class="status-chip time">
+                <i class="fa-regular fa-clock"></i>
+                <span id="live-clock">--:--:-- IST</span>
+            </div>
+            <div class="status-chip cap-badge">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>NDMA / SDMA READY</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="main-layout">
+        <!-- Left Sidebar: Controls & Scenarios -->
+        <aside class="sidebar-left">
+            <div class="panel-section">
+                <div class="section-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    <h2>Simulation Scenario</h2>
+                </div>
+                <div class="scenario-buttons">
+                    <button class="btn-scenario active" data-scenario="normal">
+                        <i class="fa-solid fa-cloud-sun"></i>
+                        <div>
+                            <strong>Normal Monsoon</strong>
+                            <small>15 mm/h Rain • Stable Slopes</small>
+                        </div>
+                    </button>
+                    <button class="btn-scenario alert-orange" data-scenario="soaking">
+                        <i class="fa-solid fa-cloud-showers-heavy"></i>
+                        <div>
+                            <strong>Continuous Soaking</strong>
+                            <small>80 mm Rain • Soil Saturated 44%</small>
+                        </div>
+                    </button>
+                    <button class="btn-scenario alert-red" data-scenario="cloudburst">
+                        <i class="fa-solid fa-bolt-lightning"></i>
+                        <div>
+                            <strong>Upstream Cloudburst</strong>
+                            <small>120 mm/2h • Flash Surge Imminent</small>
+                        </div>
+                    </button>
+                    <button class="btn-scenario alert-red-glof" data-scenario="glof">
+                        <i class="fa-solid fa-water"></i>
+                        <div>
+                            <strong>Glacial Outburst / GLOF</strong>
+                            <small>Sudden +3.5m Stream Wave</small>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Manual Parameter Sliders -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                    <h2>Multi-Source Live Feeds</h2>
+                </div>
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label>Rainfall Intensity (IMD Radar / IoT)</label>
+                        <span id="val-rain" class="slider-val">15 mm/h</span>
+                    </div>
+                    <input type="range" id="slider-rain" min="0" max="150" value="15" step="5">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label>Soil Moisture (IoT TDR VWC %)</label>
+                        <span id="val-soil" class="slider-val">22 %</span>
+                    </div>
+                    <input type="range" id="slider-soil" min="10" max="50" value="22" step="1">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label>Upstream Stream Rise (Ultrasonic)</label>
+                        <span id="val-stream" class="slider-val">1.2 m</span>
+                    </div>
+                    <input type="range" id="slider-stream" min="0.5" max="6.0" value="1.2" step="0.1">
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-header">
+                        <label>Slope Inclinometer Tilt Rate</label>
+                        <span id="val-tilt" class="slider-val">0.05 °/h</span>
+                    </div>
+                    <input type="range" id="slider-tilt" min="0.0" max="3.0" value="0.05" step="0.05">
+                </div>
+            </div>
+
+            <!-- Focus Basin Selector -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <i class="fa-solid fa-map-location-dot"></i>
+                    <h2>Monitoring Basin</h2>
+                </div>
+                <select id="basin-select" class="custom-select">
+                    <option value="mandakini">Mandakini Catchment (Rudraprayag / Kedarnath)</option>
+                    <option value="alakananda">Alaknanda - Chamoli Basin (Joshimath / Raini)</option>
+                    <option value="teesta">Teesta River Basin (North Sikkim)</option>
+                    <option value="wayanad">Chaliyar Tributary Basin (Wayanad Ghats)</option>
+                </select>
+            </div>
+
+            <!-- Quick Action Buttons -->
+            <div class="panel-section action-box">
+                <button id="btn-broadcast-alert" class="btn-primary-alert">
+                    <i class="fa-solid fa-tower-broadcast"></i>
+                    <span>GENERATE CAP EARLY WARNING</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Center: Interactive GIS Map & Layers -->
+        <main class="center-content">
+            <div class="map-container-wrap">
+                <div id="map" class="map-view"></div>
+
+                <!-- Floating Map Layer Controls -->
+                <div class="map-layer-toggles">
+                    <span class="layer-toggle-title">GIS Layers:</span>
+                    <button class="layer-btn active" data-layer="wards">
+                        <i class="fa-solid fa-draw-polygon"></i> Wards (Risk)
+                    </button>
+                    <button class="layer-btn active" data-layer="streams">
+                        <i class="fa-solid fa-water"></i> Streams / Flow
+                    </button>
+                    <button class="layer-btn active" data-layer="sensors">
+                        <i class="fa-solid fa-satellite-dish"></i> IoT Gauges
+                    </button>
+                    <button class="layer-btn active" data-layer="shelters">
+                        <i class="fa-solid fa-person-shelter"></i> Evac Shelters
+                    </button>
+                    <button class="layer-btn active" data-layer="routes">
+                        <i class="fa-solid fa-route"></i> Safe Routes
+                    </button>
+                </div>
+
+                <!-- Real-Time Threat Banner Overlay -->
+                <div id="threat-banner" class="threat-banner level-green">
+                    <div class="threat-icon">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <div class="threat-info">
+                        <h3 id="banner-title">STATUS: NORMAL CONDITIONS</h3>
+                        <p id="banner-desc">No imminent flash flood or slope failure threat detected in sub-basin micro-zones.</p>
+                    </div>
+                    <div class="lead-time-box">
+                        <span class="lead-label">ACTIONABLE LEAD TIME</span>
+                        <span id="lead-time-val" class="lead-val">-- MIN</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Analytics / Hydrograph Strip -->
+            <div class="bottom-analytics-strip">
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h4><i class="fa-solid fa-chart-area"></i> Catchment Hydrograph (Discharge Q vs Bankfull Capacity)</h4>
+                        <span class="badge" id="peak-discharge-badge">Q_Peak: 42.5 m³/s</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="hydrographChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <div class="chart-header">
+                        <h4><i class="fa-solid fa-gauge-high"></i> Geotechnical Slope Factor of Safety (Fs)</h4>
+                        <span class="badge" id="fs-badge">Fs: 1.62 (Stable)</span>
+                    </div>
+                    <div class="gauge-wrapper">
+                        <div class="fs-meter-track">
+                            <div id="fs-meter-fill" class="fs-meter-fill" style="width: 80%;"></div>
+                        </div>
+                        <div class="fs-scale-labels">
+                            <span class="label-fail">Fail (&lt;1.0)</span>
+                            <span class="label-crit">Critical (1.0-1.25)</span>
+                            <span class="label-warn">Warning (1.25-1.5)</span>
+                            <span class="label-safe">Stable (&gt;1.5)</span>
+                        </div>
+                        <div class="fs-metrics-grid">
+                            <div class="metric-item">
+                                <small>Pore Water Press (u)</small>
+                                <strong id="val-pore-pressure">14.2 kPa</strong>
+                            </div>
+                            <div class="metric-item">
+                                <small>Regolith Depth</small>
+                                <strong>2.4 m</strong>
+                            </div>
+                            <div class="metric-item">
+                                <small>Driving Shear Stress</small>
+                                <strong id="val-shear-stress">22.8 kPa</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar: Hyper-Local Ward Cards & CAP Alert Modal -->
+        <aside class="sidebar-right">
+            <div class="panel-section">
+                <div class="section-title">
+                    <i class="fa-solid fa-city"></i>
+                    <h2>Ward-Level Risk Priority</h2>
+                </div>
+                <div id="ward-cards-list" class="ward-cards-list">
+                    <!-- Dynamic Ward Cards Injected Here -->
+                </div>
+            </div>
+
+            <!-- Dissemination Channel Status -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <i class="fa-solid fa-bullhorn"></i>
+                    <h2>Dissemination Gateway</h2>
+                </div>
+                <div class="gateway-list">
+                    <div class="gateway-item active">
+                        <i class="fa-solid fa-tower-cell"></i>
+                        <div class="gateway-info">
+                            <strong>NDMA SACHET (CAP v1.2)</strong>
+                            <small>Geo-fenced Push & Cell Broadcast</small>
+                        </div>
+                        <span class="status-dot green"></span>
+                    </div>
+                    <div class="gateway-item active">
+                        <i class="fa-solid fa-comment-sms"></i>
+                        <div class="gateway-info">
+                            <strong>CDAC SMS / IVRS Gateway</strong>
+                            <small>Multi-lingual Hindi/Garhwali</small>
+                        </div>
+                        <span class="status-dot green"></span>
+                    </div>
+                    <div class="gateway-item active">
+                        <i class="fa-solid fa-radio"></i>
+                        <div class="gateway-info">
+                            <strong>LoRaWAN Hill Siren Relays</strong>
+                            <small>Solar Mesh Nodes in Villages</small>
+                        </div>
+                        <span class="status-dot green"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Evacuation Pathfinder Summary -->
+            <div class="panel-section">
+                <div class="section-title">
+                    <i class="fa-solid fa-person-walking-arrow-right"></i>
+                    <h2>Dynamic Evacuation Router</h2>
+                </div>
+                <div class="evac-info-card">
+                    <div class="evac-stat">
+                        <span>Nearest Safe Shelter:</span>
+                        <strong id="nearest-shelter-name">Rudra Inter-College (Elev 2,120m)</strong>
+                    </div>
+                    <div class="evac-stat">
+                        <span>Safe Route Distance:</span>
+                        <strong id="safe-route-dist">1.4 km (Ridge Crest Trail)</strong>
+                    </div>
+                    <div class="evac-stat">
+                        <span>Est. Walking Time:</span>
+                        <strong id="safe-route-time">18 minutes</strong>
+                    </div>
+                    <div class="hazard-avoidance-note">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>Valley Highway NH-107 Inundated. Ridge trail auto-routed.</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- CAP Alert Modal Overlay -->
+    <div id="cap-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    <h3>OASIS CAP v1.2 / NDMA SACHET Standard Alert</h3>
+                </div>
+                <button id="close-modal" class="btn-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="alert-preview-tabs">
+                    <button class="tab-btn active" data-tab="preview">Visual Broadcast</button>
+                    <button class="tab-btn" data-tab="xml">CAP XML Payload</button>
+                    <button class="tab-btn" data-tab="json">JSON API Payload</button>
+                </div>
+                <div id="tab-preview" class="tab-content active">
+                    <div class="broadcast-box">
+                        <div class="broadcast-badge" id="modal-alert-badge">EXTREME RED ALERT</div>
+                        <h2 id="modal-headline">FLASH FLOOD & DEBRIS FLOW WARNING</h2>
+                        <p id="modal-desc">Multi-source predictive model indicates imminent flash flood wave within 45 minutes.</p>
+                        <div class="broadcast-instructions">
+                            <strong><i class="fa-solid fa-circle-exclamation"></i> Required Action:</strong>
+                            <p id="modal-instruction">Evacuate riverside wards immediately to high-ground shelters. Avoid bridge crossings.</p>
+                        </div>
+                        <div class="broadcast-meta">
+                            <span><strong>Target Geo-fence:</strong> Gaurikund - Sonprayag Basin (Ward 1, 2, 4)</span>
+                            <span><strong>Lead Time:</strong> 42 min | <strong>Certainty:</strong> Observed/Likely</span>
+                        </div>
+                    </div>
+                </div>
+                <div id="tab-xml" class="tab-content">
+                    <pre><code id="cap-xml-content">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;alert xmlns="urn:oasis:names:tc:emergency:cap:1.2"&gt;
+  ...
+&lt;/alert&gt;</code></pre>
+                </div>
+                <div id="tab-json" class="tab-content">
+                    <pre><code id="cap-json-content">{}</code></pre>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" id="btn-copy-cap"><i class="fa-solid fa-copy"></i> Copy Payload</button>
+                <button class="btn-danger" id="btn-confirm-send"><i class="fa-solid fa-paper-plane"></i> Transmit to EOC & Cell Towers</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart.js & Leaflet JS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
